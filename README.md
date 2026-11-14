@@ -45,8 +45,8 @@ These models rely on **vectorized textual features** such as TF-IDF.
 
 ### Deep Learning Models
 
-* LSTM
 * BiLSTM
+* BiLSTM with attention
 * CNN-BiLSTM Hybrid
 
 These models capture **contextual and sequential patterns** in text.
@@ -86,20 +86,32 @@ Example insights provided by SHAP:
 
 ## 📊 Dataset
 
-The dataset contains **bilingual textual reviews** labeled as:
+Labels: **0 = genuine**, **1 = fake**. Language styles: English, Romanized Nepali, code-mixed.
 
-* **Fake Review**
-* **Genuine Review**
+| Corpus | Files | Size | Genuine class | Fake class |
+| --- | --- | --- | --- | --- |
+| Evaluation ("real" / fine-tuning) | `data/processed/real_{train,val,test}.csv` | 1,888 (1,132 / 378 / 378) | 955 collected reviews (`data/theultimatefinal.csv`), treated as genuine without individual verification | 933 synthetically generated reviews sampled from `data/data.json` and `data/synthetic_fake_reviews.csv` |
+| First-stage (pre-training) | `data/processed/syn_{train,val,test}.csv` | 4,474 (3,579 / 447 / 448) | 2,184 generated genuine-style reviews (`data/G_review*.csv`) | 2,290 generated fake-style reviews |
 
+No manual fake/genuine annotation was performed: in the evaluation corpus the label coincides with the origin of the text (collected vs. generated). See **Known limitations** below before relying on the reported accuracies.
 
+Preprocessing (`notebooks/preprocessing.ipynb`): exact-duplicate removal, stratified splitting on label × language style, metadata features (length, punctuation, slang lexicon match, star rating, language style), TF-IDF (1–2-grams) fitted on the training split for the classical models, and sub-word tokenization for the transformers (cased, max length 128).
 
-The dataset undergoes the following preprocessing steps:
+---
 
-* Text cleaning
-* Tokenization
-* Stopword removal
-* Vectorization (TF-IDF for ML models)
-* Token encoding (for transformers)
+## ⚠️ Known limitations
+
+`analysis/reviewer_checks.py` (output in `results/reviewer_checks/`) shows that the headline accuracies are optimistic:
+
+* Metadata features alone reach 87–92 % test accuracy, because collected and generated reviews differ in length, punctuation and rating distribution.
+* A text-only classifier trained on the evaluation corpus labels 68 % of the generated *genuine-style* reviews as fake, i.e. the models largely separate generated text from collected text.
+* 137 of the 187 fake reviews in the evaluation test split also occur in `syn_train.csv`, which the two-stage neural models are pre-trained on.
+
+```bash
+pip install statsmodels                       # extra dependency for the checks
+python analysis/reviewer_checks.py            # classical models: leakage, ablation, per-language, CV, McNemar
+python analysis/transformer_checks.py --help  # same checks + word-level SHAP for saved transformer checkpoints
+```
 
 ---
 
@@ -159,7 +171,7 @@ The project compares:
 | ------------- | ------------------------------------------------------- |
 | ML            | Logistic Regression, Linear SVM, Random Forest, XGBoost |
 | Ensemble      | Voting Classifier                                       |
-| Deep Learning | LSTM, BiLSTM, CNN-BiLSTM                                |
+| Deep Learning | BiLSTM, BiLSTM + attention, CNN-BiLSTM                  |
 | Transformers  | mBERT, XLM-RoBERTa                                      |
 
 ---
